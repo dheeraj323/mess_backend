@@ -5,3 +5,5 @@ npm install drizzle-orm mysql2
 npm install -D drizzle-kit
 npm install dotenv
 npm install @fastify/cors
+npx tsc --init
+npm install @fastify/swagger @scalar/fastify-api-reference
