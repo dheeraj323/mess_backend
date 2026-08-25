@@ -6,4 +6,5 @@ export const env = {
   HOST: process.env.HOST ?? "0.0.0.0",
   DATABASE_URL: process.env.DATABASE_URL!,
   CORS_ORIGIN: process.env.CORS_ORIGIN ?? "*",
-};
+  AUTH_SECRET_TOKEN: process.env.AUTH_SECRET_TOKEN ?? "default-secret-token",
+};

@@ -5,9 +5,30 @@ import swagger from "@fastify/swagger";
 import ScalarApiReference from "@scalar/fastify-api-reference";
 import { logger } from "./lib/logger.ts";
 import { testRoutes } from "./routes/test.routes.ts";
+import { usersRoutes } from "./routes/users.routes.ts";
+import { isPublicRoute, validateAuthToken } from "./config/auth.config.ts";
 
 const app = Fastify({
   loggerInstance: logger,
+});
+
+app.addHook("preHandler", async (request, reply) => {
+  // Check if route is public or private
+  if (isPublicRoute(request.url)) {
+    return; // Public route, allow request without token
+  }
+
+  console.log("level")
+  // Private route: check for auth-secret-token in headers
+  const token = request.headers["auth-secret-token"];
+  console.log("auth token in",token)
+  // if (!validateAuthToken(token)) {
+  //   return reply.status(401).send({
+  //     status: 401,
+  //     error: "Unauthorized",
+  //     message: "Invalid or missing auth secret token",
+  //   });
+  // }
 });
 
 async function start() {
@@ -31,6 +52,8 @@ async function start() {
     });
 
     await app.register(testRoutes, { prefix: "/api" });
+
+    await app.register(usersRoutes, { prefix: "/users" });
 
     app.get("/", async () => {
       return {
