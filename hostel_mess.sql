@@ -3,6 +3,11 @@
 -- Database Engine: MySQL / MariaDB
 -- Timezone: Indian Standard Time (IST - UTC+05:30)
 -- =============================================================================
+CREATE DATABASE IF NOT EXISTS hostel_mess_management
+    CHARACTER SET utf8mb4
+    COLLATE utf8mb4_unicode_ci;
+
+USE hostel_mess_management;
 
 -- Enforce strict Foreign Key checks & set session timezone to IST
 SET FOREIGN_KEY_CHECKS = 1;
@@ -17,7 +22,7 @@ CREATE TABLE IF NOT EXISTS users_table (
     roll_number   VARCHAR(50)     DEFAULT NULL,
     auth_user_id  VARCHAR(255)    NOT NULL,
     email         VARCHAR(255)    DEFAULT NULL,
-    phone_number  VARCHAR(20)     DEFAULT  NOT NULL,
+    phone_number  VARCHAR(20)     NOT NULL,
     photo_url     TEXT            DEFAULT NULL,
     hostel        VARCHAR(100)    DEFAULT NULL,
     room          VARCHAR(50)     DEFAULT NULL,

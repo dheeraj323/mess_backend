@@ -1,0 +1,13 @@
+{
+  "version": "7",
+  "dialect": "mysql",
+  "entries": [
+    {
+      "idx": 0,
+      "version": "5",
+      "when": 1787664384300,
+      "tag": "0000_sour_madrox",
+      "breakpoints": true
+    }
+  ]
+}

@@ -1,0 +1,724 @@
+{
+  "id": "00000000-0000-0000-0000-000000000000",
+  "prevId": "",
+  "version": "5",
+  "dialect": "mysql",
+  "tables": {
+    "audit_log_table": {
+      "name": "audit_log_table",
+      "columns": {
+        "audit_log_id": {
+          "autoincrement": true,
+          "name": "audit_log_id",
+          "type": "bigint unsigned",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "actor_user_id": {
+          "autoincrement": false,
+          "name": "actor_user_id",
+          "type": "bigint unsigned",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "action": {
+          "autoincrement": false,
+          "name": "action",
+          "type": "varchar(255)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "booking_id": {
+          "autoincrement": false,
+          "name": "booking_id",
+          "type": "bigint unsigned",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "ip_address": {
+          "autoincrement": false,
+          "name": "ip_address",
+          "type": "varchar(45)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "metadata": {
+          "autoincrement": false,
+          "name": "metadata",
+          "type": "json",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "default": "(CURRENT_TIMESTAMP)",
+          "autoincrement": false,
+          "name": "created_at",
+          "type": "timestamp",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "compositePrimaryKeys": {
+        "audit_log_table_audit_log_id": {
+          "name": "audit_log_table_audit_log_id",
+          "columns": [
+            "audit_log_id"
+          ]
+        }
+      },
+      "indexes": {
+        "idx_audit_actor_user_id": {
+          "name": "idx_audit_actor_user_id",
+          "columns": [
+            "actor_user_id"
+          ],
+          "isUnique": false
+        },
+        "idx_audit_booking_id": {
+          "name": "idx_audit_booking_id",
+          "columns": [
+            "booking_id"
+          ],
+          "isUnique": false
+        }
+      },
+      "foreignKeys": {
+        "fk_audit_log_meal_booking_table": {
+          "name": "fk_audit_log_meal_booking_table",
+          "tableFrom": "audit_log_table",
+          "tableTo": "meal_booking_table",
+          "columnsFrom": [
+            "booking_id"
+          ],
+          "columnsTo": [
+            "meal_booking_id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "cascade"
+        },
+        "fk_audit_log_users_table": {
+          "name": "fk_audit_log_users_table",
+          "tableFrom": "audit_log_table",
+          "tableTo": "users_table",
+          "columnsFrom": [
+            "actor_user_id"
+          ],
+          "columnsTo": [
+            "user_id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "cascade"
+        }
+      },
+      "uniqueConstraints": {},
+      "checkConstraint": {}
+    },
+    "meal_booking_table": {
+      "name": "meal_booking_table",
+      "columns": {
+        "meal_booking_id": {
+          "autoincrement": true,
+          "name": "meal_booking_id",
+          "type": "bigint unsigned",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "user_id": {
+          "autoincrement": false,
+          "name": "user_id",
+          "type": "bigint unsigned",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "meal_id": {
+          "autoincrement": false,
+          "name": "meal_id",
+          "type": "bigint unsigned",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "payment_id": {
+          "autoincrement": false,
+          "name": "payment_id",
+          "type": "bigint unsigned",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "active_meal_date": {
+          "autoincrement": false,
+          "name": "active_meal_date",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "token_qr": {
+          "autoincrement": false,
+          "name": "token_qr",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "token_hash": {
+          "autoincrement": false,
+          "name": "token_hash",
+          "type": "varchar(255)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "token_status": {
+          "default": "'unused'",
+          "autoincrement": false,
+          "name": "token_status",
+          "type": "enum('used','unused','expired')",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "used_at": {
+          "autoincrement": false,
+          "name": "used_at",
+          "type": "timestamp",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "default": "(CURRENT_TIMESTAMP)",
+          "autoincrement": false,
+          "name": "created_at",
+          "type": "timestamp",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "updated_at": {
+          "default": "(CURRENT_TIMESTAMP)",
+          "autoincrement": false,
+          "name": "updated_at",
+          "type": "timestamp",
+          "primaryKey": false,
+          "notNull": true,
+          "onUpdate": true
+        }
+      },
+      "compositePrimaryKeys": {
+        "meal_booking_table_meal_booking_id": {
+          "name": "meal_booking_table_meal_booking_id",
+          "columns": [
+            "meal_booking_id"
+          ]
+        }
+      },
+      "indexes": {
+        "idx_booking_user_id": {
+          "name": "idx_booking_user_id",
+          "columns": [
+            "user_id"
+          ],
+          "isUnique": false
+        },
+        "idx_booking_meal_id": {
+          "name": "idx_booking_meal_id",
+          "columns": [
+            "meal_id"
+          ],
+          "isUnique": false
+        },
+        "idx_booking_payment_id": {
+          "name": "idx_booking_payment_id",
+          "columns": [
+            "payment_id"
+          ],
+          "isUnique": false
+        },
+        "idx_booking_active_date": {
+          "name": "idx_booking_active_date",
+          "columns": [
+            "active_meal_date"
+          ],
+          "isUnique": false
+        }
+      },
+      "foreignKeys": {
+        "fk_meal_booking_meal_settings_table": {
+          "name": "fk_meal_booking_meal_settings_table",
+          "tableFrom": "meal_booking_table",
+          "tableTo": "meal_settings_table",
+          "columnsFrom": [
+            "meal_id"
+          ],
+          "columnsTo": [
+            "meal_id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "cascade"
+        },
+        "fk_meal_booking_payment_table": {
+          "name": "fk_meal_booking_payment_table",
+          "tableFrom": "meal_booking_table",
+          "tableTo": "payment_table",
+          "columnsFrom": [
+            "payment_id"
+          ],
+          "columnsTo": [
+            "payment_id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "cascade"
+        },
+        "fk_meal_booking_users_table": {
+          "name": "fk_meal_booking_users_table",
+          "tableFrom": "meal_booking_table",
+          "tableTo": "users_table",
+          "columnsFrom": [
+            "user_id"
+          ],
+          "columnsTo": [
+            "user_id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "cascade"
+        }
+      },
+      "uniqueConstraints": {},
+      "checkConstraint": {}
+    },
+    "meal_settings_table": {
+      "name": "meal_settings_table",
+      "columns": {
+        "meal_id": {
+          "autoincrement": true,
+          "name": "meal_id",
+          "type": "bigint unsigned",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "meal_type": {
+          "autoincrement": false,
+          "name": "meal_type",
+          "type": "enum('breakfast','lunch','snacks','dinner')",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "meal_date": {
+          "autoincrement": false,
+          "name": "meal_date",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "price": {
+          "autoincrement": false,
+          "name": "price",
+          "type": "decimal(10,2)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "booking_start_at": {
+          "autoincrement": false,
+          "name": "booking_start_at",
+          "type": "datetime",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "booking_end_at": {
+          "autoincrement": false,
+          "name": "booking_end_at",
+          "type": "datetime",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "meal_start_at": {
+          "autoincrement": false,
+          "name": "meal_start_at",
+          "type": "datetime",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "meal_end_at": {
+          "autoincrement": false,
+          "name": "meal_end_at",
+          "type": "datetime",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "default": "(CURRENT_TIMESTAMP)",
+          "autoincrement": false,
+          "name": "created_at",
+          "type": "timestamp",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "updated_at": {
+          "default": "(CURRENT_TIMESTAMP)",
+          "autoincrement": false,
+          "name": "updated_at",
+          "type": "timestamp",
+          "primaryKey": false,
+          "notNull": true,
+          "onUpdate": true
+        }
+      },
+      "compositePrimaryKeys": {
+        "meal_settings_table_meal_id": {
+          "name": "meal_settings_table_meal_id",
+          "columns": [
+            "meal_id"
+          ]
+        }
+      },
+      "indexes": {
+        "idx_meal_date_type": {
+          "name": "idx_meal_date_type",
+          "columns": [
+            "meal_date",
+            "meal_type"
+          ],
+          "isUnique": false
+        }
+      },
+      "foreignKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraint": {}
+    },
+    "payment_table": {
+      "name": "payment_table",
+      "columns": {
+        "payment_id": {
+          "autoincrement": true,
+          "name": "payment_id",
+          "type": "bigint unsigned",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "user_id": {
+          "autoincrement": false,
+          "name": "user_id",
+          "type": "bigint unsigned",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "meal_id": {
+          "autoincrement": false,
+          "name": "meal_id",
+          "type": "bigint unsigned",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "amount": {
+          "autoincrement": false,
+          "name": "amount",
+          "type": "decimal(10,2)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "payment_method": {
+          "autoincrement": false,
+          "name": "payment_method",
+          "type": "enum('online','cash')",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "payment_status": {
+          "default": "'pending'",
+          "autoincrement": false,
+          "name": "payment_status",
+          "type": "enum('pending','success','failed','refunded')",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "gateway_order_id": {
+          "autoincrement": false,
+          "name": "gateway_order_id",
+          "type": "varchar(255)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "gateway_payment_id": {
+          "autoincrement": false,
+          "name": "gateway_payment_id",
+          "type": "varchar(255)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "payment_date": {
+          "default": "(CURRENT_TIMESTAMP)",
+          "autoincrement": false,
+          "name": "payment_date",
+          "type": "timestamp",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "default": "(CURRENT_TIMESTAMP)",
+          "autoincrement": false,
+          "name": "created_at",
+          "type": "timestamp",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "updated_at": {
+          "default": "(CURRENT_TIMESTAMP)",
+          "autoincrement": false,
+          "name": "updated_at",
+          "type": "timestamp",
+          "primaryKey": false,
+          "notNull": true,
+          "onUpdate": true
+        }
+      },
+      "compositePrimaryKeys": {
+        "payment_table_payment_id": {
+          "name": "payment_table_payment_id",
+          "columns": [
+            "payment_id"
+          ]
+        }
+      },
+      "indexes": {
+        "idx_payment_user_id": {
+          "name": "idx_payment_user_id",
+          "columns": [
+            "user_id"
+          ],
+          "isUnique": false
+        },
+        "idx_payment_meal_id": {
+          "name": "idx_payment_meal_id",
+          "columns": [
+            "meal_id"
+          ],
+          "isUnique": false
+        }
+      },
+      "foreignKeys": {
+        "fk_payment_meal_settings_table": {
+          "name": "fk_payment_meal_settings_table",
+          "tableFrom": "payment_table",
+          "tableTo": "meal_settings_table",
+          "columnsFrom": [
+            "meal_id"
+          ],
+          "columnsTo": [
+            "meal_id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "cascade"
+        },
+        "fk_payment_users_table": {
+          "name": "fk_payment_users_table",
+          "tableFrom": "payment_table",
+          "tableTo": "users_table",
+          "columnsFrom": [
+            "user_id"
+          ],
+          "columnsTo": [
+            "user_id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "cascade"
+        }
+      },
+      "uniqueConstraints": {
+        "uk_payment_gateway_order_id": {
+          "name": "uk_payment_gateway_order_id",
+          "columns": [
+            "gateway_order_id"
+          ]
+        }
+      },
+      "checkConstraint": {}
+    },
+    "users_table": {
+      "name": "users_table",
+      "columns": {
+        "user_id": {
+          "autoincrement": true,
+          "name": "user_id",
+          "type": "bigint unsigned",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "name": {
+          "autoincrement": false,
+          "name": "name",
+          "type": "varchar(255)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "roll_number": {
+          "autoincrement": false,
+          "name": "roll_number",
+          "type": "varchar(50)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "auth_user_id": {
+          "autoincrement": false,
+          "name": "auth_user_id",
+          "type": "varchar(255)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "email": {
+          "autoincrement": false,
+          "name": "email",
+          "type": "varchar(255)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "phone_number": {
+          "autoincrement": false,
+          "name": "phone_number",
+          "type": "varchar(20)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "photo_url": {
+          "autoincrement": false,
+          "name": "photo_url",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "hostel": {
+          "autoincrement": false,
+          "name": "hostel",
+          "type": "varchar(100)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "room": {
+          "autoincrement": false,
+          "name": "room",
+          "type": "varchar(50)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "role": {
+          "default": "'student'",
+          "autoincrement": false,
+          "name": "role",
+          "type": "enum('admin','staff','student')",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "status": {
+          "default": "'active'",
+          "autoincrement": false,
+          "name": "status",
+          "type": "enum('active','inactive','suspended')",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "default": "(CURRENT_TIMESTAMP)",
+          "autoincrement": false,
+          "name": "created_at",
+          "type": "timestamp",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "updated_at": {
+          "default": "(CURRENT_TIMESTAMP)",
+          "autoincrement": false,
+          "name": "updated_at",
+          "type": "timestamp",
+          "primaryKey": false,
+          "notNull": true,
+          "onUpdate": true
+        }
+      },
+      "compositePrimaryKeys": {
+        "users_table_user_id": {
+          "name": "users_table_user_id",
+          "columns": [
+            "user_id"
+          ]
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "uniqueConstraints": {
+        "uk_users_auth_user_id": {
+          "name": "uk_users_auth_user_id",
+          "columns": [
+            "auth_user_id"
+          ]
+        },
+        "uk_users_phone_number": {
+          "name": "uk_users_phone_number",
+          "columns": [
+            "phone_number"
+          ]
+        },
+        "uk_users_roll_number": {
+          "name": "uk_users_roll_number",
+          "columns": [
+            "roll_number"
+          ]
+        }
+      },
+      "checkConstraint": {}
+    }
+  },
+  "views": {},
+  "_meta": {
+    "schemas": {},
+    "tables": {},
+    "columns": {}
+  },
+  "internal": {
+    "tables": {
+      "audit_log_table": {
+        "columns": {
+          "created_at": {
+            "isDefaultAnExpression": true
+          }
+        }
+      },
+      "meal_booking_table": {
+        "columns": {
+          "created_at": {
+            "isDefaultAnExpression": true
+          },
+          "updated_at": {
+            "isDefaultAnExpression": true
+          }
+        }
+      },
+      "meal_settings_table": {
+        "columns": {
+          "created_at": {
+            "isDefaultAnExpression": true
+          },
+          "updated_at": {
+            "isDefaultAnExpression": true
+          }
+        }
+      },
+      "payment_table": {
+        "columns": {
+          "payment_date": {
+            "isDefaultAnExpression": true
+          },
+          "created_at": {
+            "isDefaultAnExpression": true
+          },
+          "updated_at": {
+            "isDefaultAnExpression": true
+          }
+        }
+      },
+      "users_table": {
+        "columns": {
+          "created_at": {
+            "isDefaultAnExpression": true
+          },
+          "updated_at": {
+            "isDefaultAnExpression": true
+          }
+        }
+      }
+    },
+    "indexes": {}
+  }
+}
