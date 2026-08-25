@@ -1,10 +1,10 @@
 import Fastify from "fastify";
 import cors from "@fastify/cors";
-import { env } from "./config/env.js";
+import { env } from "./config/env.ts";
 import swagger from "@fastify/swagger";
 import ScalarApiReference from "@scalar/fastify-api-reference";
-import { logger } from "./lib/logger.js";
-import { testRoutes } from "./routes/test.routes.js";
+import { logger } from "./lib/logger.ts";
+import { testRoutes } from "./routes/test.routes.ts";
 
 const app = Fastify({
   loggerInstance: logger,
@@ -20,7 +20,9 @@ async function start() {
             title: "Hostel Mess API",
             description: "API for the Hostel Mess Digital Meal Token Platform",
             version: "1.0.0",
-          }}})
+          }
+        }
+      })
     await app.register(ScalarApiReference, {
       routePrefix: "/reference",
     });
@@ -34,12 +36,6 @@ async function start() {
       return {
         message: "Hostel Mess Backend API",
         status: "running",
-      };
-    });
-
-    app.get("/api/health", async () => {
-      return {
-        status: "ok",
       };
     });
 

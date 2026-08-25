@@ -1,5 +1,5 @@
 import type { FastifyInstance, FastifyPluginOptions } from "fastify";
-import { logger } from "../lib/logger.js";
+import { logger } from "../lib/logger.ts";
 
 export async function testRoutes(
   fastify: FastifyInstance,
