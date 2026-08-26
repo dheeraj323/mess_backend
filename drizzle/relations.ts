@@ -1,5 +1,5 @@
 import { relations } from "drizzle-orm/relations";
-import { mealBookingTable, auditLogTable, usersTable, mealSettingsTable, paymentTable } from "./schema.ts";
+import { mealBookingTable, auditLogTable, usersTable, mealSettingsTable, paymentTable } from "./schema";
 
 export const auditLogTableRelations = relations(auditLogTable, ({one}) => ({
 	mealBookingTable: one(mealBookingTable, {

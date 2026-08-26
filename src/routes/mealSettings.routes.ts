@@ -15,6 +15,7 @@ export async function adminMealSettingsRoutes(
 
   // Update a meal setting entry by mealId (PATCH)
   fastify.patch("/:mealId", async (request, reply) => {
+    console.log("level1")
     const { mealId } = request.params as { mealId: string };
     const result = await mealSettingsController.updateMealSettingController({
       mealId: parseInt(mealId, 10),
@@ -33,6 +34,15 @@ export async function adminMealSettingsRoutes(
   fastify.get("/:mealId", async (request, reply) => {
     const { mealId } = request.params as { mealId: string };
     const result = await mealSettingsController.getMealSettingByIdController({
+      mealId: parseInt(mealId, 10),
+    });
+    return reply.status(result.status).send(result);
+  });
+
+  // Delete a meal setting entry by mealId (DELETE)
+  fastify.delete("/:mealId", async (request, reply) => {
+    const { mealId } = request.params as { mealId: string };
+    const result = await mealSettingsController.deleteMealSettingController({
       mealId: parseInt(mealId, 10),
     });
     return reply.status(result.status).send(result);

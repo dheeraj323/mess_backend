@@ -14,9 +14,12 @@ const app = Fastify({
   loggerInstance: logger,
 });
 
-app.addHook("preHandler", authMiddleware);
+// app.addHook("preHandler", authMiddleware);
 
-
+app.addHook("preHandler", async (request, reply) => {
+  console.log("url", request.url);
+  console.log("body", request.body);
+});
 
 async function start() {
   try {
@@ -35,7 +38,9 @@ async function start() {
       routePrefix: "/reference",
     });
     await app.register(cors, {
-      origin: env.CORS_ORIGIN,
+      origin: env.CORS_ORIGIN || "*",
+      methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS", "HEAD"],
+      credentials: true,
     });
 
     await app.register(testRoutes, { prefix: "/api" });

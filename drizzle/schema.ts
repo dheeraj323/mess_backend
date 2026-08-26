@@ -1,4 +1,4 @@
-import { mysqlTable, mysqlSchema, type AnyMySqlColumn, index, foreignKey, primaryKey, bigint, varchar, json, timestamp, date, text, mysqlEnum, decimal, datetime, unique } from "drizzle-orm/mysql-core"
+import { mysqlTable, mysqlSchema, index, foreignKey, primaryKey, bigint, varchar, json, timestamp, date, text, mysqlEnum, decimal, datetime, unique } from "drizzle-orm/mysql-core"
 import { sql } from "drizzle-orm"
 
 export const auditLogTable = mysqlTable("audit_log_table", {
@@ -41,8 +41,6 @@ export const mealBookingTable = mysqlTable("meal_booking_table", {
 export const mealSettingsTable = mysqlTable("meal_settings_table", {
 	mealId: bigint("meal_id", { mode: "number", unsigned: true }).autoincrement().notNull(),
 	mealType: mysqlEnum("meal_type", ['breakfast','lunch','snacks','dinner']).notNull(),
-	// you can use { mode: 'date' }, if you want to have Date as type for this column
-	mealDate: date("meal_date", { mode: 'string' }).notNull(),
 	price: decimal({ precision: 10, scale: 2 }).notNull(),
 	mealItems: json("meal_items"),
 	bookingStartAt: datetime("booking_start_at", { mode: 'string'}).notNull(),
@@ -53,7 +51,7 @@ export const mealSettingsTable = mysqlTable("meal_settings_table", {
 	updatedAt: timestamp("updated_at", { mode: 'string' }).defaultNow().onUpdateNow().notNull(),
 },
 (table) => [
-	index("idx_meal_date_type").on(table.mealDate, table.mealType),
+	index("idx_meal_date_type").on(table.mealType),
 	primaryKey({ columns: [table.mealId], name: "meal_settings_table_meal_id"}),
 ]);
 

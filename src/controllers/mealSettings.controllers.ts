@@ -5,7 +5,6 @@ export async function createMealSettingController({ body }: { body: any }) {
   try {
     const result = await mealSettingsService.createMealSettingService({
       mealType: body?.mealType,
-      mealDate: body?.mealDate,
       price: body?.price,
       mealItems: body?.mealItems,
       bookingStartAt: body?.bookingStartAt,
@@ -115,6 +114,36 @@ export async function getMealSettingByIdController({
     const isNotFound = error?.message?.includes("not found");
     return {
       status: isNotFound ? 404 : 500,
+      success: false,
+      message: error?.message || "Internal Server Error",
+    };
+  }
+}
+
+export async function deleteMealSettingController({
+  mealId,
+}: {
+  mealId: number;
+}) {
+  try {
+    const result = await mealSettingsService.deleteMealSettingService(mealId);
+
+    return {
+      status: 200,
+      success: true,
+      data: result,
+    };
+  } catch (error: any) {
+    logger.error(
+      { error: error?.message },
+      "Error in deleteMealSettingController"
+    );
+    const isNotFound = error?.message?.includes("not found");
+    const isValidationError = error?.message?.includes("Valid mealId");
+    const status = isNotFound ? 404 : isValidationError ? 400 : 500;
+
+    return {
+      status,
       success: false,
       message: error?.message || "Internal Server Error",
     };

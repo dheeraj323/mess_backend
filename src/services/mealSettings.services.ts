@@ -7,7 +7,6 @@ export type MealType = "breakfast" | "lunch" | "snacks" | "dinner";
 
 export interface CreateMealSettingInput {
   mealType: MealType;
-  mealDate: string;
   price: string | number;
   mealItems?: any;
   bookingStartAt: string;
@@ -18,7 +17,6 @@ export interface CreateMealSettingInput {
 
 export interface UpdateMealSettingInput {
   mealType?: MealType;
-  mealDate?: string;
   price?: string | number;
   mealItems?: any;
   bookingStartAt?: string;
@@ -28,10 +26,15 @@ export interface UpdateMealSettingInput {
 }
 
 export interface GetMealSettingsQuery {
-  mealDate?: string;
   mealType?: MealType;
   limit?: number;
   offset?: number;
+}
+
+function formatToMySQLDateTime(dateStr: string): string {
+  const d = new Date(dateStr);
+  if (isNaN(d.getTime())) return dateStr;
+  return d.toISOString().slice(0, 19).replace("T", " ");
 }
 
 /**
@@ -40,7 +43,6 @@ export interface GetMealSettingsQuery {
 export async function createMealSettingService(input: CreateMealSettingInput) {
   const {
     mealType,
-    mealDate,
     price,
     mealItems,
     bookingStartAt,
@@ -48,10 +50,8 @@ export async function createMealSettingService(input: CreateMealSettingInput) {
     mealStartAt,
     mealEndAt,
   } = input;
-
   if (
     !mealType ||
-    !mealDate ||
     price === undefined ||
     price === null ||
     !bookingStartAt ||
@@ -60,7 +60,7 @@ export async function createMealSettingService(input: CreateMealSettingInput) {
     !mealEndAt
   ) {
     throw new Error(
-      "Missing required fields: mealType, mealDate, price, bookingStartAt, bookingEndAt, mealStartAt, mealEndAt are required"
+      "Missing required fields: mealType, price, bookingStartAt, bookingEndAt, mealStartAt, mealEndAt are required"
     );
   }
 
@@ -75,13 +75,12 @@ export async function createMealSettingService(input: CreateMealSettingInput) {
 
   const [result] = await db.insert(mealSettingsTable).values({
     mealType,
-    mealDate,
     price: formattedPrice,
     mealItems: mealItems !== undefined ? mealItems : null,
-    bookingStartAt,
-    bookingEndAt,
-    mealStartAt,
-    mealEndAt,
+    bookingStartAt: formatToMySQLDateTime(bookingStartAt),
+    bookingEndAt: formatToMySQLDateTime(bookingEndAt),
+    mealStartAt: formatToMySQLDateTime(mealStartAt),
+    mealEndAt: formatToMySQLDateTime(mealEndAt),
   });
 
   const insertedId = (result as any).insertId;
@@ -119,9 +118,7 @@ export async function updateMealSettingService(
     updateData.mealType = input.mealType;
   }
 
-  if (input.mealDate !== undefined) {
-    updateData.mealDate = input.mealDate;
-  }
+
 
   if (input.price !== undefined && input.price !== null) {
     updateData.price = String(input.price);
@@ -132,19 +129,19 @@ export async function updateMealSettingService(
   }
 
   if (input.bookingStartAt !== undefined) {
-    updateData.bookingStartAt = input.bookingStartAt;
+    updateData.bookingStartAt = formatToMySQLDateTime(input.bookingStartAt);
   }
 
   if (input.bookingEndAt !== undefined) {
-    updateData.bookingEndAt = input.bookingEndAt;
+    updateData.bookingEndAt = formatToMySQLDateTime(input.bookingEndAt);
   }
 
   if (input.mealStartAt !== undefined) {
-    updateData.mealStartAt = input.mealStartAt;
+    updateData.mealStartAt = formatToMySQLDateTime(input.mealStartAt);
   }
 
   if (input.mealEndAt !== undefined) {
-    updateData.mealEndAt = input.mealEndAt;
+    updateData.mealEndAt = formatToMySQLDateTime(input.mealEndAt);
   }
 
 
@@ -195,4 +192,29 @@ export async function getMealSettingByIdService(mealId: number) {
   }
 
   return mealSetting;
+}
+
+/**
+ * Service to delete a meal setting entry by ID.
+ */
+export async function deleteMealSettingService(mealId: number) {
+  if (!mealId || isNaN(mealId)) {
+    throw new Error("Valid mealId is required");
+  }
+
+  const [existing] = await db
+    .select()
+    .from(mealSettingsTable)
+    .where(eq(mealSettingsTable.mealId, mealId))
+    .limit(1);
+
+  if (!existing) {
+    throw new Error(`Meal setting with ID ${mealId} not found`);
+  }
+
+  await db
+    .delete(mealSettingsTable)
+    .where(eq(mealSettingsTable.mealId, mealId));
+
+  return { message: `Meal setting with ID ${mealId} deleted successfully` };
 }
