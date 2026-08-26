@@ -45,6 +45,7 @@ CREATE TABLE IF NOT EXISTS meal_settings_table (
     meal_type        ENUM('breakfast', 'lunch', 'snacks', 'dinner') NOT NULL,
     meal_date        DATE            NOT NULL,
     price             DECIMAL(10, 2)  NOT NULL,
+    meal_items       JSON NULL,
     booking_start_at DATETIME        NOT NULL,
     booking_end_at   DATETIME        NOT NULL,
     meal_start_at    DATETIME        NOT NULL,
