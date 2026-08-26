@@ -16,10 +16,10 @@ const app = Fastify({
 
 // app.addHook("preHandler", authMiddleware);
 
-app.addHook("preHandler", async (request, reply) => {
-  console.log("url", request.url);
-  console.log("body", request.body);
-});
+// app.addHook("preHandler", async (request, reply) => {
+//   console.log("url", request.url);
+//   console.log("body", request.body);
+// });
 
 async function start() {
   try {
