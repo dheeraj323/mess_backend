@@ -1,4 +1,4 @@
-import { mysqlTable, mysqlSchema, index, foreignKey, primaryKey, bigint, varchar, json, timestamp, date, text, mysqlEnum, decimal, datetime, unique } from "drizzle-orm/mysql-core"
+import { mysqlTable, mysqlSchema, type AnyMySqlColumn, index, foreignKey, primaryKey, bigint, varchar, json, timestamp, date, text, mysqlEnum, decimal, datetime, unique } from "drizzle-orm/mysql-core"
 import { sql } from "drizzle-orm"
 
 export const auditLogTable = mysqlTable("audit_log_table", {
@@ -44,6 +44,7 @@ export const mealSettingsTable = mysqlTable("meal_settings_table", {
 	// you can use { mode: 'date' }, if you want to have Date as type for this column
 	mealDate: date("meal_date", { mode: 'string' }).notNull(),
 	price: decimal({ precision: 10, scale: 2 }).notNull(),
+	mealItems: json("meal_items"),
 	bookingStartAt: datetime("booking_start_at", { mode: 'string'}).notNull(),
 	bookingEndAt: datetime("booking_end_at", { mode: 'string'}).notNull(),
 	mealStartAt: datetime("meal_start_at", { mode: 'string'}).notNull(),

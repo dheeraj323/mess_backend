@@ -7,6 +7,7 @@ import { logger } from "./lib/logger.ts";
 import { testRoutes } from "./routes/test.routes.ts";
 import { usersRoutes } from "./routes/users.routes.ts";
 import { paymentsRoutes } from "./routes/payments.routes.ts";
+import { adminMealSettingsRoutes,userMealSettingsRoutes } from "./routes/mealSettings.routes.ts";
 import { authMiddleware } from "./config/auth.middleware.ts";
 
 const app = Fastify({
@@ -42,6 +43,9 @@ async function start() {
     await app.register(usersRoutes, { prefix: "/users" });
 
     await app.register(paymentsRoutes, { prefix: "/payments" });
+
+    await app.register(adminMealSettingsRoutes, { prefix: "/admin/meal-settings" });
+    await app.register(userMealSettingsRoutes,{prefix:"/user/meal-settings"})
 
     app.get("/", async () => {
       return {
