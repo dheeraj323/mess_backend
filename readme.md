@@ -8,3 +8,5 @@ npm install @fastify/cors
 npx tsc --init
 npm install @fastify/swagger @scalar/fastify-api-reference
 npx drizzle-kit introspect
+
+

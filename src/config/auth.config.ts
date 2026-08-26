@@ -20,7 +20,7 @@ export const PUBLIC_ROUTES = [
  */
 export const PUBLIC_ROUTE_PREFIXES = [
   "/reference",
-  "/documentation",
+  "/documentation"
 ];
 
 /**

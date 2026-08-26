@@ -6,6 +6,7 @@ import ScalarApiReference from "@scalar/fastify-api-reference";
 import { logger } from "./lib/logger.ts";
 import { testRoutes } from "./routes/test.routes.ts";
 import { usersRoutes } from "./routes/users.routes.ts";
+import { paymentsRoutes } from "./routes/payments.routes.ts";
 import { authMiddleware } from "./config/auth.middleware.ts";
 
 const app = Fastify({
@@ -39,6 +40,8 @@ async function start() {
     await app.register(testRoutes, { prefix: "/api" });
 
     await app.register(usersRoutes, { prefix: "/users" });
+
+    await app.register(paymentsRoutes, { prefix: "/payments" });
 
     app.get("/", async () => {
       return {
