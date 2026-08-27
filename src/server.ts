@@ -8,6 +8,7 @@ import { testRoutes } from "./routes/test.routes.ts";
 import { usersRoutes } from "./routes/users.routes.ts";
 import { paymentsRoutes } from "./routes/payments.routes.ts";
 import { adminMealSettingsRoutes,userMealSettingsRoutes } from "./routes/mealSettings.routes.ts";
+import { userMealBookingsRoutes } from "./routes/mealBookings.routes.ts";
 import { authMiddleware } from "./config/auth.middleware.ts";
 
 const app = Fastify({
@@ -50,11 +51,12 @@ async function start() {
     await app.register(paymentsRoutes, { prefix: "/payments" });
 
     await app.register(adminMealSettingsRoutes, { prefix: "/admin/meal-settings" });
-    await app.register(userMealSettingsRoutes,{prefix:"/user/meal-settings"})
+    await app.register(userMealSettingsRoutes, { prefix: "/user/meal-settings" });
+    await app.register(userMealBookingsRoutes, { prefix: "/user/meal-bookings" });
 
     app.get("/", async () => {
       return {
-        message: "Hostel Mess Backend API",
+        message: "Hostel Mess Backend API go to http://127.0.0.1:5000/reference/",
         status: "running",
       };
     });

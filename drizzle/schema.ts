@@ -35,6 +35,7 @@ export const mealBookingTable = mysqlTable("meal_booking_table", {
 	index("idx_booking_meal_id").on(table.mealId),
 	index("idx_booking_payment_id").on(table.paymentId),
 	index("idx_booking_active_date").on(table.activeMealDate),
+	index("idx_booking_lookup").on(table.userId, table.mealId, table.activeMealDate),
 	primaryKey({ columns: [table.mealBookingId], name: "meal_booking_table_meal_booking_id"}),
 ]);
 

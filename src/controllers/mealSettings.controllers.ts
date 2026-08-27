@@ -74,7 +74,6 @@ export async function updateMealSettingController({
 export async function getMealSettingsController() {
   try {
     const result = await mealSettingsService.getMealSettingsService();
-
     return {
       status: 200,
       success: true,

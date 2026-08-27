@@ -109,6 +109,7 @@ CREATE TABLE IF NOT EXISTS meal_booking_table (
     INDEX idx_booking_meal_id (meal_id),
     INDEX idx_booking_payment_id (payment_id),
     INDEX idx_booking_active_date (active_meal_date),
+    INDEX idx_booking_lookup (user_id, meal_id, active_meal_date),
     CONSTRAINT fk_meal_booking_users_table
         FOREIGN KEY (user_id) REFERENCES users_table (user_id)
         ON DELETE RESTRICT ON UPDATE CASCADE,
