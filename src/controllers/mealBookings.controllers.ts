@@ -7,10 +7,11 @@ export async function getMealBookingStatusController({
   query: any;
 }) {
   try {
+
     const userId = query?.userId ? Number(query.userId) : NaN;
     const mealId = query?.mealId ? Number(query.mealId) : NaN;
     const mealDate = query?.mealDate ? String(query.mealDate) : "";
-
+    console.log(query)
     const result = await mealBookingsService.getMealBookingStatusService({
       userId,
       mealId,

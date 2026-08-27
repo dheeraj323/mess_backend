@@ -3,7 +3,7 @@ import crypto from "crypto";
 import QRCode from "qrcode";
 import fs from "fs";
 import path from "path";
-import { eq, sql } from "drizzle-orm";
+import { eq, and, sql } from "drizzle-orm";
 import { db } from "../db/index.ts";
 import { mealSettingsTable, paymentTable, mealBookingTable, usersTable } from "../../drizzle/schema.ts";
 import { env } from "../config/env.ts";
@@ -42,10 +42,13 @@ function ensureQrDirectory(): string {
 }
 
 /**
- * Service 1: Create Razorpay Order
- * - Verifies expected price against meal_settings_table price in database.
- * - Creates a Razorpay order.
- * - Records pending payment entry in payment_table.
+ * Service 1: Create Razorpay Order with strict validations:
+ * - Verify user exists
+ * - Verify meal exists
+ * - Verify booking window (NOW() between booking_start_at and booking_end_at)
+ * - Verify expected price matches database price
+ * - Prevent duplicate booking attempts if meal is already booked
+ * - Records pending payment entry in payment_table
  */
 export async function createRazorpayOrderService(input: CreateOrderInput) {
   const { userId, mealId, expectedPrice } = input;
@@ -54,18 +57,18 @@ export async function createRazorpayOrderService(input: CreateOrderInput) {
     throw new Error("userId, mealId, and expectedPrice are required");
   }
 
-  // 1. Verify user exists
+  // 1. Verify User Exists
   const [user] = await db
-    .select()
+    .select({ userId: usersTable.userId })
     .from(usersTable)
     .where(eq(usersTable.userId, Number(userId)))
     .limit(1);
 
   if (!user) {
-    throw new Error(`User not found for userId: ${userId}`);
+    throw new Error(`User with ID ${userId} does not exist.`);
   }
 
-  // 2. Fetch meal setting from database and check price
+  // 2. Verify Meal Exists
   const [mealSetting] = await db
     .select()
     .from(mealSettingsTable)
@@ -73,9 +76,19 @@ export async function createRazorpayOrderService(input: CreateOrderInput) {
     .limit(1);
 
   if (!mealSetting) {
-    throw new Error(`Meal setting not found for mealId: ${mealId}`);
+    throw new Error(`Meal setting with ID ${mealId} not found.`);
   }
 
+  // 3. Verify Booking Window (NOW() >= booking_start_at AND NOW() <= booking_end_at)
+  const now = new Date();
+  const bookingStart = new Date(mealSetting.bookingStartAt);
+  const bookingEnd = new Date(mealSetting.bookingEndAt);
+
+  if (now < bookingStart || now > bookingEnd) {
+    throw new Error("Booking window is closed for this meal.");
+  }
+
+  // 4. Verify Price
   const dbPrice = Number(mealSetting.price);
   const expected = Number(expectedPrice);
 
@@ -85,7 +98,31 @@ export async function createRazorpayOrderService(input: CreateOrderInput) {
     );
   }
 
-  // 3. Create Razorpay order
+  // 5. Prevent Duplicate Booking Attempts
+  const activeMealDate = mealSetting.mealStartAt
+    ? mealSetting.mealStartAt.slice(0, 10)
+    : mealSetting.bookingStartAt.slice(0, 10);
+
+  const [existingBooking] = await db
+    .select({ mealBookingId: mealBookingTable.mealBookingId })
+    .from(mealBookingTable)
+    .where(
+      and(
+        eq(mealBookingTable.userId, Number(userId)),
+        eq(mealBookingTable.mealId, Number(mealId)),
+        eq(mealBookingTable.activeMealDate, activeMealDate)
+      )
+    )
+    .limit(1);
+
+  if (existingBooking) {
+    const error: any = new Error("Meal already booked.");
+    error.isAlreadyBooked = true;
+    error.status = 400;
+    throw error;
+  }
+
+  // 6. Create Razorpay order
   const amountInPaise = Math.round(dbPrice * 100);
   const receipt = `rcpt_${userId}_${mealId}_${Date.now()}`;
 
@@ -101,7 +138,6 @@ export async function createRazorpayOrderService(input: CreateOrderInput) {
       },
     });
   } catch (err: any) {
-    // If Razorpay order creation fails (e.g., test API keys), fallback to local mock order generation
     logger.warn({ error: err?.message }, "Razorpay API order creation call failed; fallback to local order generation for test environment.");
     order = {
       id: `order_mock_${Date.now()}_${crypto.randomBytes(4).toString("hex")}`,
@@ -118,7 +154,7 @@ export async function createRazorpayOrderService(input: CreateOrderInput) {
     };
   }
 
-  // 4. Create pending entry in payment_table
+  // 7. Create pending entry in payment_table
   const [insertPaymentResult] = await db.insert(paymentTable).values({
     userId: Number(userId),
     mealId: Number(mealId),
@@ -144,13 +180,12 @@ export async function createRazorpayOrderService(input: CreateOrderInput) {
 }
 
 /**
- * Service 2: Verify & Receive Payment
- * - Verifies price from database (if expectedPrice passed).
- * - Verifies Razorpay HMAC signature (if provided).
- * - Creates/Updates entry in payment_table with status 'success'.
- * - Creates a random hash & generates QR code image stored in uploads/qrcodes/.
- * - Inserts entry in meal_booking_table.
- * - If meal_booking_table entry fails, logs ALL details in app.log with timestamp & date.
+ * Service 2: Verify & Process Payment with:
+ * - User, Meal, Payment, Razorpay Order & Payment existence verification
+ * - Signature verification
+ * - Idempotency & Duplicate verification prevention
+ * - Database transaction wrapping payment status update & meal booking creation
+ * - Comprehensive logging of failure details to logs/app.log
  */
 export async function verifyAndProcessPaymentService(input: VerifyPaymentInput) {
   const { userId, mealId, gatewayOrderId, gatewayPaymentId, razorpaySignature, expectedPrice } = input;
@@ -159,7 +194,18 @@ export async function verifyAndProcessPaymentService(input: VerifyPaymentInput) 
     throw new Error("userId, mealId, gatewayOrderId, and gatewayPaymentId are required");
   }
 
-  // 1. Fetch meal setting from DB to ensure it exists and get mealDate
+  // 1. Verify User Exists
+  const [user] = await db
+    .select({ userId: usersTable.userId })
+    .from(usersTable)
+    .where(eq(usersTable.userId, Number(userId)))
+    .limit(1);
+
+  if (!user) {
+    throw new Error(`User with ID ${userId} does not exist.`);
+  }
+
+  // 2. Verify Meal Exists
   const [mealSetting] = await db
     .select()
     .from(mealSettingsTable)
@@ -167,7 +213,7 @@ export async function verifyAndProcessPaymentService(input: VerifyPaymentInput) 
     .limit(1);
 
   if (!mealSetting) {
-    throw new Error(`Meal setting not found for mealId: ${mealId}`);
+    throw new Error(`Meal setting with ID ${mealId} not found.`);
   }
 
   const dbPrice = Number(mealSetting.price);
@@ -181,7 +227,36 @@ export async function verifyAndProcessPaymentService(input: VerifyPaymentInput) 
     }
   }
 
-  // 2. Signature verification if razorpaySignature is provided & secret is configured
+  const activeMealDate = mealSetting.mealStartAt
+    ? mealSetting.mealStartAt.slice(0, 10)
+    : mealSetting.bookingStartAt.slice(0, 10);
+
+  // 3. Prevent Duplicate Verification / Idempotency Check
+  const [existingBooking] = await db
+    .select({ mealBookingId: mealBookingTable.mealBookingId })
+    .from(mealBookingTable)
+    .where(
+      and(
+        eq(mealBookingTable.userId, Number(userId)),
+        eq(mealBookingTable.mealId, Number(mealId)),
+        eq(mealBookingTable.activeMealDate, activeMealDate)
+      )
+    )
+    .limit(1);
+
+  if (existingBooking) {
+    logger.info(
+      `Idempotent verify check: Booking already exists (mealBookingId: ${existingBooking.mealBookingId}) for userId ${userId}, mealId ${mealId}, date ${activeMealDate}.`
+    );
+    return {
+      success: true,
+      bookingCreated: false,
+      alreadyBooked: true,
+      mealBookingId: existingBooking.mealBookingId,
+    };
+  }
+
+  // 4. Verify Razorpay Signature (if signature provided & secret configured)
   if (razorpaySignature && env.RAZORPAY_KEY_SECRET && !env.RAZORPAY_KEY_SECRET.startsWith("rzp_test_dummy")) {
     const generatedSignature = crypto
       .createHmac("sha256", env.RAZORPAY_KEY_SECRET)
@@ -193,42 +268,7 @@ export async function verifyAndProcessPaymentService(input: VerifyPaymentInput) 
     }
   }
 
-  // 3. Create or Update entry in payment_table
-  const [existingPayment] = await db
-    .select()
-    .from(paymentTable)
-    .where(eq(paymentTable.gatewayOrderId, gatewayOrderId))
-    .limit(1);
-
-  let paymentId: number;
-
-  if (existingPayment) {
-    paymentId = existingPayment.paymentId;
-    await db
-      .update(paymentTable)
-      .set({
-        paymentStatus: "success",
-        gatewayPaymentId: gatewayPaymentId,
-        paymentDate: sql`CURRENT_TIMESTAMP`,
-        updatedAt: sql`CURRENT_TIMESTAMP`,
-      })
-      .where(eq(paymentTable.paymentId, paymentId));
-  } else {
-    const [insertResult] = await db.insert(paymentTable).values({
-      userId: Number(userId),
-      mealId: Number(mealId),
-      amount: String(dbPrice),
-      paymentMethod: "online",
-      paymentStatus: "success",
-      gatewayOrderId: gatewayOrderId,
-      gatewayPaymentId: gatewayPaymentId,
-    });
-    paymentId = insertResult.insertId;
-  }
-
-  logger.info(`Payment updated to success in payment_table. paymentId: ${paymentId}`);
-
-  // 4. Generate random hash & create QR code stored in folder before meal booking entry
+  // 5. Generate random token hash & QR code PNG image file on disk
   const randomHash = crypto.randomBytes(32).toString("hex");
   const qrDir = ensureQrDirectory();
   const qrFileName = `qr_${randomHash}.png`;
@@ -241,73 +281,128 @@ export async function verifyAndProcessPaymentService(input: VerifyPaymentInput) 
     logger.error({ error: qrErr?.message }, "Failed to generate QR code file on disk");
   }
 
-  // 5. Try creating entry in meal_booking_table
+  // 6. Database Transaction: Update payment status & Create meal booking atomically
   try {
-    const [bookingResult] = await db.insert(mealBookingTable).values({
-      userId: Number(userId),
-      mealId: Number(mealId),
-      paymentId: paymentId,
-      activeMealDate: mealSetting.mealStartAt ? mealSetting.mealStartAt.slice(0, 10) : new Date().toISOString().slice(0, 10),
-      tokenQr: relativeQrPath,
-      tokenHash: randomHash,
-      tokenStatus: "unused",
+    const transactionResult = await db.transaction(async (tx) => {
+      // Find existing payment record by gatewayOrderId
+      const [existingPayment] = await tx
+        .select()
+        .from(paymentTable)
+        .where(eq(paymentTable.gatewayOrderId, gatewayOrderId))
+        .limit(1);
+
+      let paymentId: number;
+
+      if (existingPayment) {
+        paymentId = existingPayment.paymentId;
+        await tx
+          .update(paymentTable)
+          .set({
+            paymentStatus: "success",
+            gatewayPaymentId: gatewayPaymentId,
+            paymentDate: sql`CURRENT_TIMESTAMP`,
+            updatedAt: sql`CURRENT_TIMESTAMP`,
+          })
+          .where(eq(paymentTable.paymentId, paymentId));
+      } else {
+        const [insertResult] = await tx.insert(paymentTable).values({
+          userId: Number(userId),
+          mealId: Number(mealId),
+          amount: String(dbPrice),
+          paymentMethod: "online",
+          paymentStatus: "success",
+          gatewayOrderId: gatewayOrderId,
+          gatewayPaymentId: gatewayPaymentId,
+        });
+        paymentId = insertResult.insertId;
+      }
+
+      // Create booking record
+      const [bookingResult] = await tx.insert(mealBookingTable).values({
+        userId: Number(userId),
+        mealId: Number(mealId),
+        paymentId: paymentId,
+        activeMealDate: activeMealDate,
+        tokenQr: relativeQrPath,
+        tokenHash: randomHash,
+        tokenStatus: "unused",
+      });
+
+      return {
+        mealBookingId: bookingResult.insertId,
+        paymentId,
+      };
     });
 
-    const mealBookingId = bookingResult.insertId;
-
     logger.info(
-      `Meal booking successfully created. mealBookingId: ${mealBookingId}, paymentId: ${paymentId}, tokenHash: ${randomHash}`
+      `Meal booking created successfully inside transaction. mealBookingId: ${transactionResult.mealBookingId}, paymentId: ${transactionResult.paymentId}`
     );
 
     return {
       success: true,
       bookingCreated: true,
-      mealBookingId,
-      paymentId,
-      gatewayOrderId,
-      gatewayPaymentId,
+      mealBookingId: transactionResult.mealBookingId,
+      paymentId: transactionResult.paymentId,
       tokenHash: randomHash,
       tokenQr: relativeQrPath,
       message: "Payment processed and meal booking created successfully",
     };
   } catch (bookingError: any) {
-    // 6. IF AFTER PAYMENT THERE IS AN ERROR CREATING ENTRY IN MEAL BOOKING TABLE:
-    // Log ALL details in app.log with timestamp and date
-    const now = new Date();
-    const formattedTimestamp = now.toISOString();
+    // If unique key constraint triggered (race condition / concurrent request)
+    if (
+      bookingError?.code === "ER_DUP_ENTRY" ||
+      bookingError?.message?.includes("uk_user_meal_date") ||
+      bookingError?.message?.includes("Duplicate entry")
+    ) {
+      const [dupBooking] = await db
+        .select({ mealBookingId: mealBookingTable.mealBookingId })
+        .from(mealBookingTable)
+        .where(
+          and(
+            eq(mealBookingTable.userId, Number(userId)),
+            eq(mealBookingTable.mealId, Number(mealId)),
+            eq(mealBookingTable.activeMealDate, activeMealDate)
+          )
+        )
+        .limit(1);
 
+      if (dupBooking) {
+        logger.info(
+          `Unique constraint duplicate caught. Returning existing mealBookingId: ${dupBooking.mealBookingId}`
+        );
+        return {
+          success: true,
+          bookingCreated: false,
+          alreadyBooked: true,
+          mealBookingId: dupBooking.mealBookingId,
+        };
+      }
+    }
+
+    // IF UNEXPECTED ERROR CREATING MEAL BOOKING: Log detailed error in logs/app.log
+    const now = new Date();
     const failureLogDetails = {
-      timestamp: formattedTimestamp,
+      timestamp: now.toISOString(),
       date: now.toISOString().split("T")[0],
       event: "MEAL_BOOKING_CREATION_FAILED_AFTER_PAYMENT",
       userId: Number(userId),
       mealId: Number(mealId),
-      paymentId: paymentId,
       gatewayOrderId,
       gatewayPaymentId,
       amount: dbPrice,
-      paymentStatus: "success",
-      activeMealDate: mealSetting.mealStartAt ? mealSetting.mealStartAt.slice(0, 10) : new Date().toISOString().slice(0, 10),
+      activeMealDate: activeMealDate,
       tokenHash: randomHash,
       tokenQr: relativeQrPath,
+      requestPayload: input,
       errorMessage: bookingError?.message || String(bookingError),
       errorStack: bookingError?.stack || null,
     };
 
-    // Log directly via logger (writes to app.log with timestamp & formatting)
     logger.error(
       failureLogDetails,
-      `CRITICAL ERROR: Failed to create meal booking after successful payment! Payment ID: ${paymentId}`
+      `CRITICAL ERROR: Failed to create meal booking after successful payment!`
     );
 
-    return {
-      success: true,
-      bookingCreated: false,
-      paymentId,
-      gatewayOrderId,
-      gatewayPaymentId,
-      message: "Payment recorded successfully, but failed to create meal booking entry. Error details logged to app.log.",
-      error: bookingError?.message || "Error creating meal booking entry",
-    };
+    throw bookingError;
   }
 }

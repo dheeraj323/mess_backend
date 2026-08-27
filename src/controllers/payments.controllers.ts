@@ -16,8 +16,16 @@ export async function createPaymentOrderController({ body }: { body: any }) {
     };
   } catch (error: any) {
     logger.error({ error: error?.message }, "Error in createPaymentOrderController");
+    const isAlreadyBooked = error?.message === "Meal already booked." || error?.isAlreadyBooked;
+    const isClientError =
+      isAlreadyBooked ||
+      error?.message?.includes("Price mismatch") ||
+      error?.message?.includes("Booking window") ||
+      error?.message?.includes("does not exist") ||
+      error?.message?.includes("not found");
+
     return {
-      status: error?.message?.includes("Price mismatch") ? 400 : 500,
+      status: isClientError ? 400 : 500,
       success: false,
       message: error?.message || "Internal Server Error",
     };
@@ -37,13 +45,18 @@ export async function verifyPaymentController({ body }: { body: any }) {
 
     return {
       status: 200,
-      success: true,
-      data: result,
+      ...result,
     };
   } catch (error: any) {
     logger.error({ error: error?.message }, "Error in verifyPaymentController");
+    const isClientError =
+      error?.message?.includes("Price mismatch") ||
+      error?.message?.includes("does not exist") ||
+      error?.message?.includes("not found") ||
+      error?.message?.includes("verification failed");
+
     return {
-      status: error?.message?.includes("Price mismatch") ? 400 : 500,
+      status: isClientError ? 400 : 500,
       success: false,
       message: error?.message || "Internal Server Error",
     };

@@ -13,10 +13,11 @@ export async function paymentsRoutes(
   });
 
   fastify.post("/verify", async (request, reply) => {
-    const result = await paymentController.verifyPaymentController({
-      body: request.body,
-    });
-    return reply.status(result.status).send(result);
+    const { status, ...responseBody } =
+      await paymentController.verifyPaymentController({
+        body: request.body,
+      });
+    return reply.status(status).send(responseBody);
   });
 }
 
