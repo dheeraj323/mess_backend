@@ -12,6 +12,15 @@ export async function userMealBookingsRoutes(
       });
     return reply.status(status).send(responseBody);
   });
+
+  fastify.get("/:bookingId", async (request, reply) => {
+    const { bookingId } = request.params as { bookingId: string };
+    const { status, ...responseBody } =
+      await mealBookingsController.getMealBookingByIdController({
+        bookingId,
+      });
+    return reply.status(status).send(responseBody);
+  });
 }
 
 export default userMealBookingsRoutes;

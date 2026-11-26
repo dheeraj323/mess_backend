@@ -1,6 +1,6 @@
 import { eq, and } from "drizzle-orm";
 import { db } from "../db/index.ts";
-import { mealBookingTable, usersTable, mealSettingsTable } from "../../drizzle/schema.ts";
+import { mealBookingTable, usersTable, mealSettingsTable, paymentTable } from "../../drizzle/schema.ts";
 
 export interface GetMealBookingStatusInput {
   userId: number;
@@ -99,5 +99,65 @@ export async function getMealBookingStatusService({
       paymentId: booking.paymentId,
       createdAt: booking.createdAt,
     },
+  };
+}
+
+export async function getMealBookingByIdService(mealBookingId: number) {
+  if (!mealBookingId || isNaN(mealBookingId) || mealBookingId <= 0) {
+    throw new Error("Valid mealBookingId is required");
+  }
+
+  const [row] = await db
+    .select({
+      mealBookingId: mealBookingTable.mealBookingId,
+      mealId: mealBookingTable.mealId,
+      userId: mealBookingTable.userId,
+      activeMealDate: mealBookingTable.activeMealDate,
+      tokenStatus: mealBookingTable.tokenStatus,
+      tokenHash: mealBookingTable.tokenHash,
+      tokenQr: mealBookingTable.tokenQr,
+      paymentId: mealBookingTable.paymentId,
+      createdAt: mealBookingTable.createdAt,
+      mealType: mealSettingsTable.mealType,
+      price: mealSettingsTable.price,
+      paymentStatus: paymentTable.paymentStatus,
+      amountPaid: paymentTable.amount,
+    })
+    .from(mealBookingTable)
+    .leftJoin(mealSettingsTable, eq(mealBookingTable.mealId, mealSettingsTable.mealId))
+    .leftJoin(paymentTable, eq(mealBookingTable.paymentId, paymentTable.paymentId))
+    .where(eq(mealBookingTable.mealBookingId, mealBookingId))
+    .limit(1);
+
+  if (!row) {
+    throw new Error(`Meal booking with ID ${mealBookingId} not found`);
+  }
+
+  const displayStatus =
+    row.tokenStatus === "used"
+      ? "Consumed"
+      : row.tokenStatus === "expired"
+        ? "Expired"
+        : "Booked";
+
+  return {
+    mealBookingId: row.mealBookingId,
+    bookingId: row.mealBookingId,
+    bookingRef: `BK-${row.mealBookingId}`,
+    mealId: row.mealId,
+    userId: row.userId,
+    mealType: row.mealType,
+    mealDate: row.activeMealDate,
+    activeMealDate: row.activeMealDate,
+    tokenStatus: row.tokenStatus,
+    status: displayStatus,
+    qrToken: row.tokenHash || "",
+    tokenHash: row.tokenHash,
+    tokenQr: row.tokenQr,
+    amountPaid: row.amountPaid || row.price || "0.00",
+    paymentId: row.paymentId,
+    paymentStatus: row.paymentStatus === "success" ? "Completed (Paid via Gateway)" : row.paymentStatus || "Completed",
+    bookedAt: row.createdAt,
+    createdAt: row.createdAt,
   };
 }

@@ -6,7 +6,8 @@ export async function usersRoutes(
   options: FastifyPluginOptions
 ) {
   fastify.post("/signup", async (request, reply) => {
-     return await userController.singupUserController({body:request.body})
+    const result = await userController.singupUserController({ body: request.body });
+    return reply.status(result.status || 200).send(result);
   });
 }
 

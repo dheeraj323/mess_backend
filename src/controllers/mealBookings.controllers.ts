@@ -45,3 +45,34 @@ export async function getMealBookingStatusController({
     };
   }
 }
+
+export async function getMealBookingByIdController({
+  bookingId,
+}: {
+  bookingId: string;
+}) {
+  try {
+    const mealBookingId = Number(bookingId);
+    const booking = await mealBookingsService.getMealBookingByIdService(mealBookingId);
+
+    return {
+      status: 200,
+      success: true,
+      booking,
+    };
+  } catch (error: any) {
+    logger.error(
+      { error: error?.message },
+      "Error in getMealBookingByIdController"
+    );
+    const isValidationError = error?.message?.includes("Valid mealBookingId");
+    const isNotFound = error?.message?.includes("not found");
+    const status = isValidationError ? 400 : isNotFound ? 404 : 500;
+
+    return {
+      status,
+      success: false,
+      message: error?.message || "Internal Server Error",
+    };
+  }
+}
