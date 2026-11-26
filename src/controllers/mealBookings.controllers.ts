@@ -1,6 +1,57 @@
 import * as mealBookingsService from "../services/mealBookings.services.ts";
 import logger from "../lib/logger.ts";
 
+export async function getActiveBookingsForUserController({
+  query,
+}: {
+  query: any;
+}) {
+  try {
+    const userId = query?.userId ? Number(query.userId) : NaN;
+    if (!userId || isNaN(userId) || userId <= 0) {
+      return { status: 400, success: false, message: "Valid userId is required" };
+    }
+    const bookings = await mealBookingsService.getActiveBookingsForUserService(userId);
+    return { status: 200, success: true, bookings };
+  } catch (error: any) {
+    logger.error({ error: error?.message }, "Error in getActiveBookingsForUserController");
+    return { status: 500, success: false, message: error?.message || "Internal Server Error" };
+  }
+}
+
+export async function verifyTokenController({
+  body,
+}: {
+  body: any;
+}) {
+  try {
+    const tokenHash = body?.tokenHash ? String(body.tokenHash) : "";
+    if (!tokenHash.trim()) {
+      return { status: 400, success: false, message: "tokenHash is required" };
+    }
+    const result = await mealBookingsService.verifyTokenService(tokenHash);
+    if (!result.valid) {
+      return {
+        status: 200,
+        success: true,
+        valid: false,
+        reason: result.reason,
+        ...(("usedAt" in result) ? { usedAt: result.usedAt } : {}),
+      };
+    }
+    return {
+      status: 200,
+      success: true,
+      valid: true,
+      booking: result.booking,
+      student: result.student,
+    };
+  } catch (error: any) {
+    logger.error({ error: error?.message }, "Error in verifyTokenController");
+    return { status: 500, success: false, message: error?.message || "Internal Server Error" };
+  }
+}
+
 export async function getMealBookingStatusController({
   query,
 }: {

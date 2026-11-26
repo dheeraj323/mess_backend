@@ -13,6 +13,22 @@ export async function userMealBookingsRoutes(
     return reply.status(status).send(responseBody);
   });
 
+  fastify.get("/active", async (request, reply) => {
+    const { status, ...responseBody } =
+      await mealBookingsController.getActiveBookingsForUserController({
+        query: request.query,
+      });
+    return reply.status(status).send(responseBody);
+  });
+
+  fastify.post("/verify-token", async (request, reply) => {
+    const { status, ...responseBody } =
+      await mealBookingsController.verifyTokenController({
+        body: request.body,
+      });
+    return reply.status(status).send(responseBody);
+  });
+
   fastify.get("/:bookingId", async (request, reply) => {
     const { bookingId } = request.params as { bookingId: string };
     const { status, ...responseBody } =

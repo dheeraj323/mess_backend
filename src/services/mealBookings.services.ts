@@ -1,4 +1,4 @@
-import { eq, and } from "drizzle-orm";
+import { eq, and, sql } from "drizzle-orm";
 import { db } from "../db/index.ts";
 import { mealBookingTable, usersTable, mealSettingsTable, paymentTable } from "../../drizzle/schema.ts";
 
@@ -98,6 +98,149 @@ export async function getMealBookingStatusService({
       tokenStatus: booking.tokenStatus,
       paymentId: booking.paymentId,
       createdAt: booking.createdAt,
+    },
+  };
+}
+
+export async function getActiveBookingsForUserService(userId: number) {
+  if (!userId || isNaN(userId) || userId <= 0) {
+    throw new Error("Valid userId is required");
+  }
+
+  // today's date in YYYY-MM-DD
+  const today = new Date();
+  const yyyy = today.getFullYear();
+  const mm = String(today.getMonth() + 1).padStart(2, "0");
+  const dd = String(today.getDate()).padStart(2, "0");
+  const todayStr = `${yyyy}-${mm}-${dd}`;
+
+  const rows = await db
+    .select({
+      mealBookingId: mealBookingTable.mealBookingId,
+      mealId: mealBookingTable.mealId,
+      userId: mealBookingTable.userId,
+      activeMealDate: mealBookingTable.activeMealDate,
+      tokenStatus: mealBookingTable.tokenStatus,
+      tokenHash: mealBookingTable.tokenHash,
+      tokenQr: mealBookingTable.tokenQr,
+      paymentId: mealBookingTable.paymentId,
+      createdAt: mealBookingTable.createdAt,
+      mealType: mealSettingsTable.mealType,
+      mealStartAt: mealSettingsTable.mealStartAt,
+      mealEndAt: mealSettingsTable.mealEndAt,
+      price: mealSettingsTable.price,
+    })
+    .from(mealBookingTable)
+    .leftJoin(mealSettingsTable, eq(mealBookingTable.mealId, mealSettingsTable.mealId))
+    .where(
+      and(
+        eq(mealBookingTable.userId, userId),
+        eq(mealBookingTable.activeMealDate, todayStr)
+      )
+    );
+
+  return rows.map((row) => ({
+    mealBookingId: row.mealBookingId,
+    bookingRef: `BK-${row.mealBookingId}`,
+    mealId: row.mealId,
+    userId: row.userId,
+    activeMealDate: row.activeMealDate,
+    tokenStatus: row.tokenStatus,
+    tokenHash: row.tokenHash,
+    mealType: row.mealType,
+    mealStartAt: row.mealStartAt,
+    mealEndAt: row.mealEndAt,
+    price: row.price,
+    createdAt: row.createdAt,
+  }));
+}
+
+export async function verifyTokenService(tokenHash: string) {
+  if (!tokenHash || typeof tokenHash !== "string" || tokenHash.trim().length === 0) {
+    throw new Error("Valid tokenHash is required");
+  }
+
+  const cleanHash = tokenHash.trim();
+
+  // today's date
+  const today = new Date();
+  const yyyy = today.getFullYear();
+  const mm = String(today.getMonth() + 1).padStart(2, "0");
+  const dd = String(today.getDate()).padStart(2, "0");
+  const todayStr = `${yyyy}-${mm}-${dd}`;
+
+  const [row] = await db
+    .select({
+      mealBookingId: mealBookingTable.mealBookingId,
+      mealId: mealBookingTable.mealId,
+      userId: mealBookingTable.userId,
+      activeMealDate: mealBookingTable.activeMealDate,
+      tokenStatus: mealBookingTable.tokenStatus,
+      tokenHash: mealBookingTable.tokenHash,
+      usedAt: mealBookingTable.usedAt,
+      paymentId: mealBookingTable.paymentId,
+      createdAt: mealBookingTable.createdAt,
+      mealType: mealSettingsTable.mealType,
+      mealStartAt: mealSettingsTable.mealStartAt,
+      mealEndAt: mealSettingsTable.mealEndAt,
+      paymentStatus: paymentTable.paymentStatus,
+      userName: usersTable.name,
+      rollNumber: usersTable.rollNumber,
+      phoneNumber: usersTable.phoneNumber,
+    })
+    .from(mealBookingTable)
+    .leftJoin(mealSettingsTable, eq(mealBookingTable.mealId, mealSettingsTable.mealId))
+    .leftJoin(paymentTable, eq(mealBookingTable.paymentId, paymentTable.paymentId))
+    .leftJoin(usersTable, eq(mealBookingTable.userId, usersTable.userId))
+    .where(eq(mealBookingTable.tokenHash, cleanHash))
+    .limit(1);
+
+  if (!row) {
+    return { valid: false, reason: "invalid_token" as const };
+  }
+
+  if (row.tokenStatus === "used") {
+    return {
+      valid: false,
+      reason: "already_used" as const,
+      usedAt: row.usedAt,
+    };
+  }
+
+  if (row.tokenStatus === "expired") {
+    return { valid: false, reason: "expired" as const };
+  }
+
+  if (row.activeMealDate !== todayStr) {
+    return { valid: false, reason: "wrong_date" as const };
+  }
+
+  if (row.paymentStatus !== "success") {
+    return { valid: false, reason: "payment_unsuccessful" as const };
+  }
+
+  // Mark as used
+  await db
+    .update(mealBookingTable)
+    .set({ tokenStatus: "used", usedAt: sql`NOW()` })
+    .where(eq(mealBookingTable.mealBookingId, row.mealBookingId));
+
+  return {
+    valid: true,
+    booking: {
+      mealBookingId: row.mealBookingId,
+      bookingRef: `BK-${row.mealBookingId}`,
+      mealType: row.mealType,
+      mealStartAt: row.mealStartAt,
+      mealEndAt: row.mealEndAt,
+      activeMealDate: row.activeMealDate,
+      tokenStatus: "used" as const,
+    },
+    student: {
+      userId: row.userId,
+      name: row.userName,
+      rollNumber: row.rollNumber,
+      phoneNumber: row.phoneNumber,
     },
   };
 }
