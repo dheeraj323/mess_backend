@@ -155,21 +155,21 @@ export async function createRazorpayOrderService(input: CreateOrderInput) {
   }
 
   // 7. Create pending entry in payment_table
-  const [insertPaymentResult] = await db.insert(paymentTable).values({
+  const insertedPayment = await db.insert(paymentTable).values({
     userId: Number(userId),
     mealId: Number(mealId),
     amount: String(dbPrice),
     paymentMethod: "online",
     paymentStatus: "pending",
     gatewayOrderId: order.id,
-  });
+  }).$returningId();
 
   logger.info(
     `Razorpay order created: ${order.id} for userId: ${userId}, mealId: ${mealId}, amount: ${dbPrice}`
   );
 
   return {
-    paymentId: insertPaymentResult.insertId,
+    paymentId: insertedPayment?.[0]?.paymentId ?? null,
     gatewayOrderId: order.id,
     amount: dbPrice,
     amountInPaise: order.amount,
@@ -305,7 +305,7 @@ export async function verifyAndProcessPaymentService(input: VerifyPaymentInput) 
           })
           .where(eq(paymentTable.paymentId, paymentId));
       } else {
-        const [insertResult] = await tx.insert(paymentTable).values({
+        const insertedNewPayment = await tx.insert(paymentTable).values({
           userId: Number(userId),
           mealId: Number(mealId),
           amount: String(dbPrice),
@@ -313,12 +313,12 @@ export async function verifyAndProcessPaymentService(input: VerifyPaymentInput) 
           paymentStatus: "success",
           gatewayOrderId: gatewayOrderId,
           gatewayPaymentId: gatewayPaymentId,
-        });
-        paymentId = insertResult.insertId;
+        }).$returningId();
+        paymentId = insertedNewPayment?.[0]?.paymentId ?? 0;
       }
 
       // Create booking record
-      const [bookingResult] = await tx.insert(mealBookingTable).values({
+      const insertedBooking = await tx.insert(mealBookingTable).values({
         userId: Number(userId),
         mealId: Number(mealId),
         paymentId: paymentId,
@@ -326,10 +326,10 @@ export async function verifyAndProcessPaymentService(input: VerifyPaymentInput) 
         tokenQr: relativeQrPath,
         tokenHash: randomHash,
         tokenStatus: "unused",
-      });
+      }).$returningId();
 
       return {
-        mealBookingId: bookingResult.insertId,
+        mealBookingId: insertedBooking?.[0]?.mealBookingId ?? null,
         paymentId,
       };
     });

@@ -1,6 +1,6 @@
-import { eq, and, desc } from "drizzle-orm";
+import { eq, and, desc, or } from "drizzle-orm";
 import { db } from "../db/index.ts";
-import { mealSettingsTable } from "../../drizzle/schema.ts";
+import { mealSettingsTable, mealBookingTable, paymentTable } from "../../drizzle/schema.ts";
 import logger from "../lib/logger.ts";
 
 export type MealType = "breakfast" | "lunch" | "snacks" | "dinner";
@@ -196,6 +196,7 @@ export async function getMealSettingByIdService(mealId: number) {
 
 /**
  * Service to delete a meal setting entry by ID.
+ * Rejects deletion if any bookings or payments reference this meal (FK RESTRICT).
  */
 export async function deleteMealSettingService(mealId: number) {
   if (!mealId || isNaN(mealId)) {
@@ -210,6 +211,32 @@ export async function deleteMealSettingService(mealId: number) {
 
   if (!existing) {
     throw new Error(`Meal setting with ID ${mealId} not found`);
+  }
+
+  // Check for referencing bookings (mealBookingTable has onDelete: "restrict")
+  const [referencingBooking] = await db
+    .select({ mealBookingId: mealBookingTable.mealBookingId })
+    .from(mealBookingTable)
+    .where(eq(mealBookingTable.mealId, mealId))
+    .limit(1);
+
+  if (referencingBooking) {
+    throw new Error(
+      `Cannot delete meal setting ${mealId}: existing meal bookings reference it. Remove all bookings for this meal first.`
+    );
+  }
+
+  // Check for referencing payments (paymentTable has onDelete: "restrict")
+  const [referencingPayment] = await db
+    .select({ paymentId: paymentTable.paymentId })
+    .from(paymentTable)
+    .where(eq(paymentTable.mealId, mealId))
+    .limit(1);
+
+  if (referencingPayment) {
+    throw new Error(
+      `Cannot delete meal setting ${mealId}: existing payment records reference it. Remove all payments for this meal first.`
+    );
   }
 
   await db

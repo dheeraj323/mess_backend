@@ -139,7 +139,8 @@ export async function deleteMealSettingController({
     );
     const isNotFound = error?.message?.includes("not found");
     const isValidationError = error?.message?.includes("Valid mealId");
-    const status = isNotFound ? 404 : isValidationError ? 400 : 500;
+    const isConflict = error?.message?.includes("Cannot delete meal setting");
+    const status = isNotFound ? 404 : isValidationError ? 400 : isConflict ? 409 : 500;
 
     return {
       status,
