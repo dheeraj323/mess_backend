@@ -73,7 +73,7 @@ export async function singupUserService({ body }: { body: any }) {
   };
 
   const insertResult = await db.insert(usersTable).values(newUserPayload).$returningId();
-  const userId = insertResult?.[0]?.userId ?? null;
+  const userId = (insertResult as any)?.[0]?.userId ?? null;
   return {
     userId,
     ...newUserPayload,

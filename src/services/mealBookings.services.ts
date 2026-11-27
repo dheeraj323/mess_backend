@@ -1,4 +1,4 @@
-import { eq, and, sql } from "drizzle-orm";
+import { eq, and, sql, like } from "drizzle-orm";
 import { db } from "../db/index.ts";
 import { mealBookingTable, usersTable, mealSettingsTable, paymentTable } from "../../drizzle/schema.ts";
 
@@ -160,7 +160,7 @@ export async function verifyTokenService(tokenHash: string) {
     throw new Error("Valid tokenHash is required");
   }
 
-  const cleanHash = tokenHash.trim();
+  const cleanHash = tokenHash.trim().replace(/[-\s]/g, "");
 
   // today's date
   const today = new Date();
@@ -169,31 +169,68 @@ export async function verifyTokenService(tokenHash: string) {
   const dd = String(today.getDate()).padStart(2, "0");
   const todayStr = `${yyyy}-${mm}-${dd}`;
 
-  const [row] = await db
-    .select({
-      mealBookingId: mealBookingTable.mealBookingId,
-      mealId: mealBookingTable.mealId,
-      userId: mealBookingTable.userId,
-      activeMealDate: mealBookingTable.activeMealDate,
-      tokenStatus: mealBookingTable.tokenStatus,
-      tokenHash: mealBookingTable.tokenHash,
-      usedAt: mealBookingTable.usedAt,
-      paymentId: mealBookingTable.paymentId,
-      createdAt: mealBookingTable.createdAt,
-      mealType: mealSettingsTable.mealType,
-      mealStartAt: mealSettingsTable.mealStartAt,
-      mealEndAt: mealSettingsTable.mealEndAt,
-      paymentStatus: paymentTable.paymentStatus,
-      userName: usersTable.name,
-      rollNumber: usersTable.rollNumber,
-      phoneNumber: usersTable.phoneNumber,
-    })
-    .from(mealBookingTable)
-    .leftJoin(mealSettingsTable, eq(mealBookingTable.mealId, mealSettingsTable.mealId))
-    .leftJoin(paymentTable, eq(mealBookingTable.paymentId, paymentTable.paymentId))
-    .leftJoin(usersTable, eq(mealBookingTable.userId, usersTable.userId))
-    .where(eq(mealBookingTable.tokenHash, cleanHash))
-    .limit(1);
+  // Support short codes (≤10 chars): match tokenHash prefix.
+  // Full hash (64 hex chars): exact match.
+  const isShortCode = cleanHash.length <= 10;
+
+  let row: any;
+
+  if (isShortCode) {
+    const prefix = cleanHash.toLowerCase();
+    const [matchedRow] = await db
+      .select({
+        mealBookingId: mealBookingTable.mealBookingId,
+        mealId: mealBookingTable.mealId,
+        userId: mealBookingTable.userId,
+        activeMealDate: mealBookingTable.activeMealDate,
+        tokenStatus: mealBookingTable.tokenStatus,
+        tokenHash: mealBookingTable.tokenHash,
+        usedAt: mealBookingTable.usedAt,
+        paymentId: mealBookingTable.paymentId,
+        createdAt: mealBookingTable.createdAt,
+        mealType: mealSettingsTable.mealType,
+        mealStartAt: mealSettingsTable.mealStartAt,
+        mealEndAt: mealSettingsTable.mealEndAt,
+        paymentStatus: paymentTable.paymentStatus,
+        userName: usersTable.name,
+        rollNumber: usersTable.rollNumber,
+        phoneNumber: usersTable.phoneNumber,
+      })
+      .from(mealBookingTable)
+      .leftJoin(mealSettingsTable, eq(mealBookingTable.mealId, mealSettingsTable.mealId))
+      .leftJoin(paymentTable, eq(mealBookingTable.paymentId, paymentTable.paymentId))
+      .leftJoin(usersTable, eq(mealBookingTable.userId, usersTable.userId))
+      .where(like(mealBookingTable.tokenHash, `${prefix}%`))
+      .limit(1);
+    row = matchedRow;
+  } else {
+    const [exactRow] = await db
+      .select({
+        mealBookingId: mealBookingTable.mealBookingId,
+        mealId: mealBookingTable.mealId,
+        userId: mealBookingTable.userId,
+        activeMealDate: mealBookingTable.activeMealDate,
+        tokenStatus: mealBookingTable.tokenStatus,
+        tokenHash: mealBookingTable.tokenHash,
+        usedAt: mealBookingTable.usedAt,
+        paymentId: mealBookingTable.paymentId,
+        createdAt: mealBookingTable.createdAt,
+        mealType: mealSettingsTable.mealType,
+        mealStartAt: mealSettingsTable.mealStartAt,
+        mealEndAt: mealSettingsTable.mealEndAt,
+        paymentStatus: paymentTable.paymentStatus,
+        userName: usersTable.name,
+        rollNumber: usersTable.rollNumber,
+        phoneNumber: usersTable.phoneNumber,
+      })
+      .from(mealBookingTable)
+      .leftJoin(mealSettingsTable, eq(mealBookingTable.mealId, mealSettingsTable.mealId))
+      .leftJoin(paymentTable, eq(mealBookingTable.paymentId, paymentTable.paymentId))
+      .leftJoin(usersTable, eq(mealBookingTable.userId, usersTable.userId))
+      .where(eq(mealBookingTable.tokenHash, cleanHash))
+      .limit(1);
+    row = exactRow;
+  }
 
   if (!row) {
     return { valid: false, reason: "invalid_token" as const };

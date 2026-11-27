@@ -566,7 +566,7 @@ export async function getAdminDashboardStatsService(date: string) {
     const d = new Date(date);
     d.setDate(d.getDate() - i);
     const dateStr = d.toISOString().slice(0, 10);
-    const dayName = dayNames[d.getDay()];
+    const dayName = dayNames[d.getDay()] ?? "";
 
     const dayRows = await db
       .select({ tokenStatus: mealBookingTable.tokenStatus })

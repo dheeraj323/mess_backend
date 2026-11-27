@@ -169,7 +169,7 @@ export async function createRazorpayOrderService(input: CreateOrderInput) {
   );
 
   return {
-    paymentId: insertedPayment?.[0]?.paymentId ?? null,
+    paymentId: (insertedPayment as any)?.[0]?.paymentId ?? null,
     gatewayOrderId: order.id,
     amount: dbPrice,
     amountInPaise: order.amount,
@@ -314,7 +314,7 @@ export async function verifyAndProcessPaymentService(input: VerifyPaymentInput) 
           gatewayOrderId: gatewayOrderId,
           gatewayPaymentId: gatewayPaymentId,
         }).$returningId();
-        paymentId = insertedNewPayment?.[0]?.paymentId ?? 0;
+        paymentId = (insertedNewPayment as any)?.[0]?.paymentId ?? 0;
       }
 
       // Create booking record
@@ -329,7 +329,7 @@ export async function verifyAndProcessPaymentService(input: VerifyPaymentInput) 
       }).$returningId();
 
       return {
-        mealBookingId: insertedBooking?.[0]?.mealBookingId ?? null,
+        mealBookingId: (insertedBooking as any)?.[0]?.mealBookingId ?? null,
         paymentId,
       };
     });
