@@ -39,7 +39,7 @@ async function start() {
       routePrefix: "/reference",
     });
     await app.register(cors, {
-      origin: env.CORS_ORIGIN || "*",
+      origin: !env.CORS_ORIGIN || env.CORS_ORIGIN === "*" ? true : env.CORS_ORIGIN,
       methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS", "HEAD"],
       credentials: true,
     });
