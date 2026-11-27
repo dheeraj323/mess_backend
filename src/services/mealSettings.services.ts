@@ -32,9 +32,26 @@ export interface GetMealSettingsQuery {
 }
 
 function formatToMySQLDateTime(dateStr: string): string {
-  const d = new Date(dateStr);
-  if (isNaN(d.getTime())) return dateStr;
-  return d.toISOString().slice(0, 19).replace("T", " ");
+  // Parse the input as a local datetime string (from HTML datetime-local input or admin form).
+  // We must NOT use toISOString() because that converts to UTC, causing a 5h30m shift
+  // when the server or DB is in IST. Instead, extract local date/time parts directly.
+  const str = String(dateStr).trim();
+
+  // If it already looks like a bare MySQL datetime ("YYYY-MM-DD HH:mm:ss"), keep it as-is
+  if (/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/.test(str)) return str;
+
+  // If it looks like "YYYY-MM-DDTHH:mm" or "YYYY-MM-DDTHH:mm:ss" (datetime-local format),
+  // just normalise to MySQL format without any timezone conversion
+  if (/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(str)) {
+    const withSeconds = str.length === 16 ? str + ":00" : str.slice(0, 19);
+    return withSeconds.replace("T", " ");
+  }
+
+  // Fallback: parse and extract local date parts (avoids UTC offset)
+  const d = new Date(str);
+  if (isNaN(d.getTime())) return str;
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
 }
 
 /**

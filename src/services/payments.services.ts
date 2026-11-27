@@ -42,6 +42,31 @@ function ensureQrDirectory(): string {
 }
 
 /**
+ * Safely extracts local YYYY-MM-DD date string without timezone shifting
+ */
+function extractDateOnly(dateVal?: string | Date | null): string {
+  if (!dateVal) {
+    const today = new Date();
+    const pad = (n: number) => String(n).padStart(2, "0");
+    return `${today.getFullYear()}-${pad(today.getMonth() + 1)}-${pad(today.getDate())}`;
+  }
+  if (dateVal instanceof Date) {
+    const pad = (n: number) => String(n).padStart(2, "0");
+    return `${dateVal.getFullYear()}-${pad(dateVal.getMonth() + 1)}-${pad(dateVal.getDate())}`;
+  }
+  const str = String(dateVal).trim();
+  if (/^\d{4}-\d{2}-\d{2}/.test(str)) {
+    return str.slice(0, 10);
+  }
+  const d = new Date(str.replace(" ", "T"));
+  if (!isNaN(d.getTime())) {
+    const pad = (n: number) => String(n).padStart(2, "0");
+    return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+  }
+  return str.slice(0, 10);
+}
+
+/**
  * Service 1: Create Razorpay Order with strict validations:
  * - Verify user exists
  * - Verify meal exists
@@ -99,9 +124,7 @@ export async function createRazorpayOrderService(input: CreateOrderInput) {
   }
 
   // 5. Prevent Duplicate Booking Attempts
-  const activeMealDate = mealSetting.mealStartAt
-    ? mealSetting.mealStartAt.slice(0, 10)
-    : mealSetting.bookingStartAt.slice(0, 10);
+  const activeMealDate = extractDateOnly(mealSetting.mealStartAt || mealSetting.bookingStartAt);
 
   const [existingBooking] = await db
     .select({ mealBookingId: mealBookingTable.mealBookingId })
@@ -227,9 +250,7 @@ export async function verifyAndProcessPaymentService(input: VerifyPaymentInput) 
     }
   }
 
-  const activeMealDate = mealSetting.mealStartAt
-    ? mealSetting.mealStartAt.slice(0, 10)
-    : mealSetting.bookingStartAt.slice(0, 10);
+  const activeMealDate = extractDateOnly(mealSetting.mealStartAt || mealSetting.bookingStartAt);
 
   // 3. Prevent Duplicate Verification / Idempotency Check
   const [existingBooking] = await db
