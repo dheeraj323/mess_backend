@@ -19,6 +19,24 @@ export async function getActiveBookingsForUserController({
   }
 }
 
+export async function getUserBookingHistoryController({
+  query,
+}: {
+  query: any;
+}) {
+  try {
+    const userId = query?.userId ? Number(query.userId) : NaN;
+    if (!userId || isNaN(userId) || userId <= 0) {
+      return { status: 400, success: false, message: "Valid userId is required" };
+    }
+    const bookings = await mealBookingsService.getUserBookingHistoryService(userId);
+    return { status: 200, success: true, bookings };
+  } catch (error: any) {
+    logger.error({ error: error?.message }, "Error in getUserBookingHistoryController");
+    return { status: 500, success: false, message: error?.message || "Internal Server Error" };
+  }
+}
+
 export async function verifyTokenController({
   body,
 }: {

@@ -425,8 +425,10 @@ export async function getAdminTokenAttemptsService({
 // Admin: Reports / analytics for a specific date
 // ─────────────────────────────────────────────
 export async function getAdminReportsService(date: string) {
+  const isAllTime = date === "all";
+
   // All bookings for the date
-  const dateBookings = await db
+  const query = db
     .select({
       bookingId: mealBookingTable.mealBookingId,
       tokenStatus: mealBookingTable.tokenStatus,
@@ -434,8 +436,11 @@ export async function getAdminReportsService(date: string) {
       price: mealSettingsTable.price,
     })
     .from(mealBookingTable)
-    .leftJoin(mealSettingsTable, eq(mealBookingTable.mealId, mealSettingsTable.mealId))
-    .where(eq(mealBookingTable.activeMealDate, date));
+    .leftJoin(mealSettingsTable, eq(mealBookingTable.mealId, mealSettingsTable.mealId));
+
+  const dateBookings = isAllTime
+    ? await query
+    : await query.where(eq(mealBookingTable.activeMealDate, date));
 
   const totalBookings = dateBookings.length;
   const consumed = dateBookings.filter((b) => b.tokenStatus === "used").length;
@@ -466,9 +471,11 @@ export async function getAdminReportsService(date: string) {
     status: string;
   }> = [];
 
+  const baseDate = isAllTime || isNaN(new Date(date).getTime()) ? new Date() : new Date(date);
+
   for (let i = 6; i >= 0; i--) {
-    const d = new Date(date);
-    d.setDate(d.getDate() - i);
+    const d = new Date(baseDate);
+    d.setDate(baseDate.getDate() - i);
     const dateStr = d.toISOString().slice(0, 10);
 
     const dayRows = await db
@@ -512,8 +519,10 @@ export async function getAdminReportsService(date: string) {
 // Admin: Dashboard stats for a specific date
 // ─────────────────────────────────────────────
 export async function getAdminDashboardStatsService(date: string) {
-  // Today's bookings
-  const todayBookings = await db
+  const isAllTime = date === "all";
+
+  // Bookings for the date (or all-time)
+  const query = db
     .select({
       bookingId: mealBookingTable.mealBookingId,
       tokenStatus: mealBookingTable.tokenStatus,
@@ -524,8 +533,11 @@ export async function getAdminDashboardStatsService(date: string) {
       createdAt: mealBookingTable.createdAt,
     })
     .from(mealBookingTable)
-    .leftJoin(mealSettingsTable, eq(mealBookingTable.mealId, mealSettingsTable.mealId))
-    .where(eq(mealBookingTable.activeMealDate, date));
+    .leftJoin(mealSettingsTable, eq(mealBookingTable.mealId, mealSettingsTable.mealId));
+
+  const todayBookings = isAllTime
+    ? await query
+    : await query.where(eq(mealBookingTable.activeMealDate, date));
 
   const totalBookings = todayBookings.length;
   const consumed = todayBookings.filter((b) => b.tokenStatus === "used").length;
@@ -561,10 +573,11 @@ export async function getAdminDashboardStatsService(date: string) {
   // Last 7 days chart
   const chartBars: Array<{ day: string; bookings: number; consumed: number }> = [];
   const dayNames = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+  const chartBaseDate = isAllTime || isNaN(new Date(date).getTime()) ? new Date() : new Date(date);
 
   for (let i = 6; i >= 0; i--) {
-    const d = new Date(date);
-    d.setDate(d.getDate() - i);
+    const d = new Date(chartBaseDate);
+    d.setDate(chartBaseDate.getDate() - i);
     const dateStr = d.toISOString().slice(0, 10);
     const dayName = dayNames[d.getDay()] ?? "";
 

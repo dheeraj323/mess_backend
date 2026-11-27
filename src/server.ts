@@ -14,6 +14,7 @@ import { authMiddleware } from "./config/auth.middleware.ts";
 
 const app = Fastify({
   loggerInstance: logger,
+  ignoreTrailingSlash: true,
 });
 
 // app.addHook("preHandler", authMiddleware);

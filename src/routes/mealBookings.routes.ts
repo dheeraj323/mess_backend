@@ -21,6 +21,14 @@ export async function userMealBookingsRoutes(
     return reply.status(status).send(responseBody);
   });
 
+  fastify.get("/history", async (request, reply) => {
+    const { status, ...responseBody } =
+      await mealBookingsController.getUserBookingHistoryController({
+        query: request.query,
+      });
+    return reply.status(status).send(responseBody);
+  });
+
   fastify.post("/verify-token", async (request, reply) => {
     const { status, ...responseBody } =
       await mealBookingsController.verifyTokenController({

@@ -87,7 +87,9 @@ export async function getAdminTokenAttemptsController({ query }: { query: any })
 
 export async function getAdminReportsController({ query }: { query: any }) {
   try {
-    const date = query?.date || new Date().toISOString().slice(0, 10);
+    const rawDate = query?.date;
+    const isValid = rawDate && (rawDate === "all" || (/^\d{4}-\d{2}-\d{2}$/.test(rawDate) && !isNaN(new Date(rawDate).getTime())));
+    const date = isValid ? rawDate : new Date().toISOString().slice(0, 10);
     const result = await adminService.getAdminReportsService(date);
     return { status: 200, success: true, data: result };
   } catch (error: any) {
@@ -98,7 +100,9 @@ export async function getAdminReportsController({ query }: { query: any }) {
 
 export async function getAdminDashboardStatsController({ query }: { query: any }) {
   try {
-    const date = query?.date || new Date().toISOString().slice(0, 10);
+    const rawDate = query?.date;
+    const isValid = rawDate && (rawDate === "all" || (/^\d{4}-\d{2}-\d{2}$/.test(rawDate) && !isNaN(new Date(rawDate).getTime())));
+    const date = isValid ? rawDate : new Date().toISOString().slice(0, 10);
     const result = await adminService.getAdminDashboardStatsService(date);
     return { status: 200, success: true, data: result };
   } catch (error: any) {

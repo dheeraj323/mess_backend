@@ -1,4 +1,4 @@
-import { eq, and, sql, like } from "drizzle-orm";
+import { eq, and, sql, like, desc } from "drizzle-orm";
 import { db } from "../db/index.ts";
 import { mealBookingTable, usersTable, mealSettingsTable, paymentTable } from "../../drizzle/schema.ts";
 
@@ -153,6 +153,69 @@ export async function getActiveBookingsForUserService(userId: number) {
     price: row.price,
     createdAt: row.createdAt,
   }));
+}
+
+/**
+ * Service to get all historical bookings for a specific user
+ */
+export async function getUserBookingHistoryService(userId: number) {
+  if (!userId || isNaN(userId) || userId <= 0) {
+    throw new Error("Valid userId is required");
+  }
+
+  const rows = await db
+    .select({
+      mealBookingId: mealBookingTable.mealBookingId,
+      mealId: mealBookingTable.mealId,
+      userId: mealBookingTable.userId,
+      activeMealDate: mealBookingTable.activeMealDate,
+      tokenStatus: mealBookingTable.tokenStatus,
+      tokenHash: mealBookingTable.tokenHash,
+      createdAt: mealBookingTable.createdAt,
+      usedAt: mealBookingTable.usedAt,
+      mealType: mealSettingsTable.mealType,
+      mealStartAt: mealSettingsTable.mealStartAt,
+      mealEndAt: mealSettingsTable.mealEndAt,
+      price: mealSettingsTable.price,
+      amountPaid: paymentTable.amount,
+      paymentStatus: paymentTable.paymentStatus,
+    })
+    .from(mealBookingTable)
+    .leftJoin(mealSettingsTable, eq(mealBookingTable.mealId, mealSettingsTable.mealId))
+    .leftJoin(paymentTable, eq(mealBookingTable.paymentId, paymentTable.paymentId))
+    .where(eq(mealBookingTable.userId, userId))
+    .orderBy(desc(mealBookingTable.createdAt));
+
+  return rows.map((row) => {
+    const displayStatus =
+      row.tokenStatus === "used"
+        ? "Consumed"
+        : row.tokenStatus === "expired"
+          ? "Expired"
+          : "Booked";
+
+    const rawType = row.mealType || "Meal";
+    const formattedType =
+      rawType.charAt(0).toUpperCase() + rawType.slice(1).toLowerCase();
+
+    return {
+      id: String(row.mealBookingId),
+      mealBookingId: row.mealBookingId,
+      bookingRef: `BK-${row.mealBookingId}`,
+      mealId: row.mealId,
+      userId: row.userId,
+      mealType: formattedType,
+      date: row.activeMealDate,
+      activeMealDate: row.activeMealDate,
+      status: displayStatus,
+      tokenStatus: row.tokenStatus,
+      tokenHash: row.tokenHash,
+      amountPaid: row.amountPaid || row.price || "0.00",
+      paymentStatus: row.paymentStatus || "success",
+      bookedAt: row.createdAt,
+      createdAt: row.createdAt,
+    };
+  });
 }
 
 export async function verifyTokenService(tokenHash: string) {
