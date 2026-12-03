@@ -58,6 +58,32 @@ export async function updateAdminStudentStatusController({
   }
 }
 
+export async function updateAdminStudentProfileController({
+  userId,
+  body,
+}: {
+  userId: number;
+  body: any;
+}) {
+  try {
+    const hostel = body?.hostel || body?.hostelName;
+    const room = body?.room || body?.roomNumber;
+    const result = await adminService.updateAdminStudentProfileService({
+      userId,
+      hostel,
+      room,
+      rollNumber: body?.rollNumber,
+      name: body?.name,
+      email: body?.email,
+    });
+    return { status: 200, success: true, data: result };
+  } catch (error: any) {
+    logger.error({ error: error?.message }, "Error in updateAdminStudentProfileController");
+    const isNotFound = error?.message?.includes("not found");
+    return { status: isNotFound ? 404 : 500, success: false, message: error?.message || "Internal Server Error" };
+  }
+}
+
 export async function getAdminStaffController({ query }: { query: any }) {
   try {
     const result = await adminService.getAdminStaffService({

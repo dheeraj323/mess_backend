@@ -49,6 +49,17 @@ export async function adminRoutes(
     return reply.status(result.status).send(result);
   });
 
+  // Update student profile (hostel, room, rollNumber, etc.)
+  fastify.patch("/students/:userId/profile", async (request, reply) => {
+    const { userId } = request.params as { userId: string };
+    const body = request.body as Record<string, any>;
+    const result = await adminController.updateAdminStudentProfileController({
+      userId: parseInt(userId, 10),
+      body,
+    });
+    return reply.status(result.status).send(result);
+  });
+
   // All staff
   fastify.get("/staff", async (request, reply) => {
     const result = await adminController.getAdminStaffController({

@@ -35,6 +35,7 @@ export async function getAdminBookingsService({
       studentName: usersTable.name,
       rollNumber: usersTable.rollNumber,
       hostel: usersTable.hostel,
+      room: usersTable.room,
       studentEmail: usersTable.email,
       // meal
       mealType: mealSettingsTable.mealType,
@@ -77,6 +78,8 @@ export async function getAdminBookingsService({
       studentName: row.studentName || "Unknown",
       rollNumber: row.rollNumber || "N/A",
       hostel: row.hostel || "N/A",
+      room: row.room || "N/A",
+      roomNumber: row.room || "N/A",
       studentEmail: row.studentEmail || "",
       mealId: row.mealId,
       mealType: row.mealType
@@ -297,6 +300,58 @@ export async function updateStudentStatusService(userId: number, status: string)
 }
 
 // ─────────────────────────────────────────────
+// Admin: Update student profile details (hostel, room, rollNumber, name, email)
+// ─────────────────────────────────────────────
+export async function updateAdminStudentProfileService({
+  userId,
+  hostel,
+  room,
+  rollNumber,
+  name,
+  email,
+}: {
+  userId: number;
+  hostel?: string;
+  room?: string;
+  rollNumber?: string;
+  name?: string;
+  email?: string;
+}) {
+  if (!userId || isNaN(userId) || userId <= 0) {
+    throw new Error("Valid userId is required");
+  }
+
+  const [existing] = await db
+    .select()
+    .from(usersTable)
+    .where(eq(usersTable.userId, userId))
+    .limit(1);
+
+  if (!existing) {
+    throw new Error(`Student with ID ${userId} not found`);
+  }
+
+  const updateFields: Record<string, any> = {
+    updatedAt: sql`CURRENT_TIMESTAMP`,
+  };
+  if (hostel !== undefined) updateFields.hostel = hostel || null;
+  if (room !== undefined) updateFields.room = room || null;
+  if (rollNumber !== undefined && rollNumber) updateFields.rollNumber = rollNumber;
+  if (name !== undefined && name) updateFields.name = name;
+  if (email !== undefined) updateFields.email = email || null;
+
+  await db
+    .update(usersTable)
+    .set(updateFields)
+    .where(eq(usersTable.userId, userId));
+
+  return {
+    ...existing,
+    ...updateFields,
+  };
+}
+
+// ─────────────────────────────────────────────
 // Admin: Get staff list
 // ─────────────────────────────────────────────
 export async function getAdminStaffService({
@@ -376,6 +431,7 @@ export async function getAdminTokenAttemptsService({
       studentName: usersTable.name,
       rollNumber: usersTable.rollNumber,
       hostel: usersTable.hostel,
+      room: usersTable.room,
       userId: usersTable.userId,
       // meal
       mealType: mealSettingsTable.mealType,
@@ -409,6 +465,8 @@ export async function getAdminTokenAttemptsService({
       studentName: row.studentName || "Unknown",
       rollNumber: row.rollNumber || "N/A",
       hostel: row.hostel || "N/A",
+      room: row.room || "N/A",
+      roomNumber: row.room || "N/A",
       mealType: row.mealType
         ? row.mealType.charAt(0).toUpperCase() + row.mealType.slice(1)
         : "Unknown",
